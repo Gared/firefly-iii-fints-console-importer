@@ -12,7 +12,7 @@ use Gared\FireflyImporter\Config\Parser\Config;
 class FinTSFactory
 {
     public function __construct(
-        private FinTSOptionsFactory $finTSOptionsFactory,
+        private FinTSOptionsFactory $finTSOptionsFactory = new FinTSOptionsFactory(),
     ) {
     }
 

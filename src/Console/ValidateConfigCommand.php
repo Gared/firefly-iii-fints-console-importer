@@ -5,16 +5,28 @@ declare(strict_types=1);
 namespace Gared\FireflyImporter\Console;
 
 use Gared\FireflyImporter\Config\ConfigFileHandlerFactory;
+use Gared\FireflyImporter\FinTS\FinTSFactory;
+use Gared\FireflyImporter\FinTS\GetUserParameters;
+use Gared\FireflyImporter\State\StateHandler;
 use InvalidArgumentException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Logger\ConsoleLogger;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(name: 'config:validate')]
 class ValidateConfigCommand extends Command
 {
+    public function __construct(
+        private readonly StateHandler $stateHandler = new StateHandler(),
+        private readonly FinTSFactory $finTsFactory = new FinTSFactory(),
+        private readonly ConfigFileHandlerFactory $configFileHandlerFactory = new ConfigFileHandlerFactory(),
+    ) {
+        parent::__construct();
+    }
+
     protected function configure(): void
     {
         $this
@@ -24,15 +36,31 @@ class ValidateConfigCommand extends Command
 
     public function __invoke(InputInterface $input, SymfonyStyle $io): int
     {
-        $configFileHandlerFactory = new ConfigFileHandlerFactory();
-        $configFileHandler = $configFileHandlerFactory->create();
+        $configFileHandler = $this->configFileHandlerFactory->create();
 
         $filePath = $input->getArgument('file');
         if (is_string($filePath) === false) {
             throw new InvalidArgumentException('The configuration file must be a string');
         }
 
-        $configFileHandler->load($filePath);
+        $config = $configFileHandler->load($filePath);
+
+        $finTs = $this->finTsFactory->create($config, $this->stateHandler->load($config->code));
+        $finTs->setLogger(new ConsoleLogger($io));
+        $finTs->forgetDialog();
+
+        $login = $finTs->login();
+        $login->ensureDone();
+
+        $userParameters = new GetUserParameters();
+        $finTs->execute($userParameters);
+        $upd = $userParameters->getUpd();
+
+        if ($upd === null) {
+            $io->error('UPD information not found');
+
+            return self::FAILURE;
+        }
 
         $io->success('The configuration file is valid!');
 

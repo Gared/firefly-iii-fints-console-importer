@@ -83,5 +83,17 @@ class TanModeHandler
 
             throw new RuntimeException('Decoupled authentication was not completed in time. Please try again.');
         }
+
+        if (!$tanMode->allowsManualConfirmation()) {
+            throw new RuntimeException('The bank does not allow automated polling or manual confirmation for this TAN mode.');
+        }
+
+        if (!$io->confirm('Have you completed the authentication on your device?', false)) {
+            throw new RuntimeException('Decoupled authentication was not confirmed.');
+        }
+
+        if (!$finTs->checkDecoupledSubmission($action)) {
+            throw new RuntimeException('The bank has not confirmed the decoupled authentication.');
+        }
     }
 }
