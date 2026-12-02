@@ -135,4 +135,57 @@ class TanModeHandlerTest extends TestCase
 
         $handler->handle($finTs, $this->action, $io);
     }
+
+    public function testManualDecoupledConfirmationChecksWithBank(): void
+    {
+        $tanRequest = $this->createStub(TanRequest::class);
+        $this->action->expects(self::once())->method('needsTan')->willReturn(true);
+        $this->action->method('getTanRequest')->willReturn($tanRequest);
+
+        $tanMode = $this->createStub(TanMode::class);
+        $tanMode->method('isDecoupled')->willReturn(true);
+        $tanMode->method('allowsAutomatedPolling')->willReturn(false);
+        $tanMode->method('allowsManualConfirmation')->willReturn(true);
+
+        $finTs = $this->createMock(FinTs::class);
+        $finTs->method('getSelectedTanMode')->willReturn($tanMode);
+        $finTs->expects(self::once())->method('checkDecoupledSubmission')
+            ->with(self::identicalTo($this->action))->willReturn(true);
+        $io = $this->createMock(SymfonyStyle::class);
+        $io->expects(self::once())->method('confirm')->willReturn(true);
+
+        new TanModeHandler()->handle($finTs, $this->action, $io);
+    }
+
+    public function testManualDecoupledConfirmationFailsWhenBankStillWaits(): void
+    {
+        $this->action->expects(self::once())->method('needsTan')->willReturn(true);
+        $this->action->method('getTanRequest')->willReturn($this->createStub(TanRequest::class));
+        $tanMode = $this->createStub(TanMode::class);
+        $tanMode->method('isDecoupled')->willReturn(true);
+        $tanMode->method('allowsManualConfirmation')->willReturn(true);
+        $finTs = $this->createStub(FinTs::class);
+        $finTs->method('getSelectedTanMode')->willReturn($tanMode);
+        $finTs->method('checkDecoupledSubmission')->willReturn(false);
+        $io = $this->createStub(SymfonyStyle::class);
+        $io->method('confirm')->willReturn(true);
+
+        self::expectException(RuntimeException::class);
+        self::expectExceptionMessageIsOrContains('The bank has not confirmed');
+        new TanModeHandler()->handle($finTs, $this->action, $io);
+    }
+
+    public function testDecoupledAuthenticationFailsWhenNoConfirmationMethodIsSupported(): void
+    {
+        $this->action->expects(self::once())->method('needsTan')->willReturn(true);
+        $this->action->method('getTanRequest')->willReturn($this->createStub(TanRequest::class));
+        $tanMode = $this->createStub(TanMode::class);
+        $tanMode->method('isDecoupled')->willReturn(true);
+        $finTs = $this->createStub(FinTs::class);
+        $finTs->method('getSelectedTanMode')->willReturn($tanMode);
+
+        self::expectException(RuntimeException::class);
+        self::expectExceptionMessageIsOrContains('does not allow automated polling or manual confirmation');
+        new TanModeHandler()->handle($finTs, $this->action, $this->createStub(SymfonyStyle::class));
+    }
 }

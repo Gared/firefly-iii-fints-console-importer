@@ -14,6 +14,7 @@ use Gared\FireflyImporter\Config\Parser\Account;
 use Gared\FireflyImporter\Config\Parser\Config;
 use Gared\FireflyImporter\FinTS\FinTSFactory;
 use Gared\FireflyImporter\FinTS\FinTSOptionsFactory;
+use Gared\FireflyImporter\FinTS\GetUserParameters;
 use Gared\FireflyImporter\FinTS\TanModeHandler;
 use Gared\FireflyImporter\Firefly\Client;
 use Gared\FireflyImporter\Firefly\Model\AccountType;
@@ -155,6 +156,7 @@ class GenerateConfigCommand extends Command
 
         $tanModeHandler = new TanModeHandler();
         $tanModeHandler->handle($finTs, $login, $io);
+        $login->ensureDone();
 
         $this->stateHandler->persist($finTs, $finTsOptions);
 
@@ -201,6 +203,16 @@ class GenerateConfigCommand extends Command
         $this->configFileHandler->persist($fileName, $config);
 
         $io->success('Successfully created configuration file: ' . $fileName);
+
+        $userParameters = new GetUserParameters();
+        $finTs->execute($userParameters);
+        $upd = $userParameters->getUpd();
+
+        if ($upd === null) {
+            $io->error('UPD information not found. Something is not working as expected. Probably the import won\'t work. Please report this error.');
+
+            return self::FAILURE;
+        }
 
         return self::SUCCESS;
     }
