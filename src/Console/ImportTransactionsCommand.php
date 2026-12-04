@@ -11,6 +11,7 @@ use Gared\FireflyImporter\FinTS\AccountProcessor;
 use Gared\FireflyImporter\FinTS\BankAccountType;
 use Gared\FireflyImporter\FinTS\FinTSFactory;
 use Gared\FireflyImporter\FinTS\FinTSOptionsFactory;
+use Gared\FireflyImporter\FinTS\GetUserParameters;
 use Gared\FireflyImporter\State\StateHandler;
 use InvalidArgumentException;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -63,6 +64,12 @@ class ImportTransactionsCommand extends Command
 
         $login = $finTs->login();
         $upd = $login->getUpd();
+
+        if ($upd === null) {
+            $userParameters = new GetUserParameters();
+            $finTs->execute($userParameters);
+            $upd = $userParameters->getUpd();
+        }
 
         if ($upd === null) {
             $io->error('UPD information not found.');
