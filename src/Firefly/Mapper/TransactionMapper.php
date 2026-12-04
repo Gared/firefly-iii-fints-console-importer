@@ -19,6 +19,8 @@ use RuntimeException;
 
 class TransactionMapper
 {
+    private const string IBAN_REGEX = '/([A-Z]{2}[0-9]{2}[A-Z0-9]+)/';
+
     /**
      * @param list<FireflyAccount> $assetAccounts
      */
@@ -187,8 +189,17 @@ class TransactionMapper
         }
 
         return new FireflyAccount(
-            iban: $transaction->getAccountNumber(),
+            iban: $this->getIban($transaction),
             name: $transaction->getName(),
         );
+    }
+
+    private function getIban(Transaction $transaction): ?string
+    {
+        if (preg_match(self::IBAN_REGEX, $transaction->getAccountNumber()) === 1) {
+            return $transaction->getAccountNumber();
+        }
+
+        return null;
     }
 }

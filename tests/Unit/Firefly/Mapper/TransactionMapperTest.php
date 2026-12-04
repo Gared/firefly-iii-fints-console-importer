@@ -13,6 +13,7 @@ use Fhp\Model\StatementOfHoldings\StatementOfHoldings;
 use Gared\FireflyImporter\Config\Parser\Account;
 use Gared\FireflyImporter\Firefly\Mapper\TransactionMapper;
 use Gared\FireflyImporter\Firefly\Model\FireflyAccount;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class TransactionMapperTest extends TestCase
@@ -47,6 +48,8 @@ class TransactionMapperTest extends TestCase
         self::assertSame('transfer', $fireflyTransaction->type);
         self::assertSame('123', $fireflyTransaction->sourceId);
         self::assertSame('1', $fireflyTransaction->destinationId);
+        self::assertNull($fireflyTransaction->sourceIban);
+        self::assertNull($fireflyTransaction->destinationIban);
     }
 
     public function testMapFromBankDepotAufstellung(): void
@@ -87,5 +90,45 @@ class TransactionMapperTest extends TestCase
         self::assertSame('50.12', $fireflyTransaction->amount);
         self::assertSame('1', $fireflyTransaction->sourceId);
         self::assertSame(null, $fireflyTransaction->destinationId);
+        self::assertNull($fireflyTransaction->sourceIban);
+        self::assertNull($fireflyTransaction->destinationIban);
+    }
+
+    #[DataProvider('validIbanProvider')]
+    public function testWillNotStoreInvalidIban(string $iban): void
+    {
+        $transactionMapper = new TransactionMapper();
+
+        $transaction = $this->createStub(Transaction::class);
+        $transaction->method('getCreditDebit')->willReturn(Transaction::CD_CREDIT);
+        $transaction->method('getBookingDate')->willReturn(new DateTime());
+        $transaction->method('getAccountNumber')->willReturn($iban);
+
+        $account = new Account(
+            iban: 'DE1234',
+            fireflyAccountId: '1',
+            fromDate: new DateTimeImmutable(),
+            toDate: new DateTimeImmutable(),
+        );
+
+        $fireflyTransaction = $transactionMapper->mapFromBankTransaction(
+            transaction: $transaction,
+            account: $account,
+            assetAccounts: [],
+        );
+
+        self::assertSame($iban, $fireflyTransaction->sourceIban);
+    }
+
+    /**
+     * @return array<int, list<string>>
+     */
+    public static function validIbanProvider(): array
+    {
+        return [
+            ['DE75512108001245126199'],
+            ['VG07ABVI0000000123456789'],
+            ['AT483200000012345864'],
+        ];
     }
 }
