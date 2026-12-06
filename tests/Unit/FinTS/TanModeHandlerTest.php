@@ -83,7 +83,7 @@ class TanModeHandlerTest extends TestCase
             ->disableOriginalConstructor()
             ->onlyMethods(['info', 'askHidden'])
             ->getMock();
-        $io->expects(self::exactly(2))
+        $io->expects(self::exactly(3))
             ->method('info')
             ->willReturnCallback(static function (string $message) use (&$messages): void {
                 $messages[] = $message;
@@ -96,6 +96,7 @@ class TanModeHandlerTest extends TestCase
         $handler->handle($finTs, $this->action, $io);
 
         self::assertSame([
+            'The bank requires a TAN. Please follow the instructions below to complete the authentication.',
             'Instructions: Open your banking app',
             'Please use this device: My Phone',
         ], $messages);
@@ -123,8 +124,11 @@ class TanModeHandlerTest extends TestCase
 
         $io = $this->getMockBuilder(SymfonyStyle::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['askHidden'])
+            ->onlyMethods(['askHidden', 'info'])
             ->getMock();
+        $io->expects(self::once())
+            ->method('info')
+            ->with('The bank requires a TAN. Please follow the instructions below to complete the authentication.');
         $io->expects(self::once())
             ->method('askHidden')
             ->with('Please enter your TAN')

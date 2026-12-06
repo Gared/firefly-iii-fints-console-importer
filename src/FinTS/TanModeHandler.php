@@ -18,6 +18,8 @@ class TanModeHandler
             return;
         }
 
+        $io->info('The bank requires a TAN. Please follow the instructions below to complete the authentication.');
+
         $selectedTanMode = $finTs->getSelectedTanMode();
 
         if ($selectedTanMode === null) {
@@ -65,6 +67,10 @@ class TanModeHandler
         }
         if ($tanRequest->getTanMediumName() !== null) {
             $io->info('Please check this device: ' . $tanRequest->getTanMediumName());
+        }
+
+        if ($tanRequest->getChallengeHhdUc()) {
+            throw new RuntimeException('The bank requires a challenge response "HHDUC" for decoupled authentication, which is currently not supported by this application.');
         }
 
         if ($tanMode->allowsAutomatedPolling()) {

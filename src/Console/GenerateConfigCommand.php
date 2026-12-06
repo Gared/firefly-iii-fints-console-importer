@@ -46,6 +46,7 @@ class GenerateConfigCommand extends Command
         private readonly StateHandler $stateHandler = new StateHandler(),
         private readonly FinTSOptionsFactory $finTsOptionsFactory = new FinTSOptionsFactory(),
         private readonly FinTSFactory $finTsFactory = new FinTSFactory(new FinTSOptionsFactory()),
+        private readonly TanModeHandler $tanModeHandler = new TanModeHandler(),
         ?ConfigFileHandler $configFileHandler = null,
         ?HttpClientInterface $httpClient = null,
     ) {
@@ -154,8 +155,7 @@ class GenerateConfigCommand extends Command
         $finTs->setLogger(new ConsoleLogger($io));
         $login = $finTs->login();
 
-        $tanModeHandler = new TanModeHandler();
-        $tanModeHandler->handle($finTs, $login, $io);
+        $this->tanModeHandler->handle($finTs, $login, $io);
         $login->ensureDone();
 
         $this->stateHandler->persist($finTs, $finTsOptions);
