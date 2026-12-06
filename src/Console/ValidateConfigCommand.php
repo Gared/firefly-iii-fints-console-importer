@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Gared\FireflyImporter\Console;
 
+use Fhp\Options\FinTsOptions;
 use Gared\FireflyImporter\Config\ConfigFileHandlerFactory;
 use Gared\FireflyImporter\FinTS\FinTSFactory;
 use Gared\FireflyImporter\FinTS\GetUserParameters;
+use Gared\FireflyImporter\FinTS\TanModeHandler;
 use Gared\FireflyImporter\State\StateHandler;
 use InvalidArgumentException;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -23,6 +25,7 @@ class ValidateConfigCommand extends Command
         private readonly StateHandler $stateHandler = new StateHandler(),
         private readonly FinTSFactory $finTsFactory = new FinTSFactory(),
         private readonly ConfigFileHandlerFactory $configFileHandlerFactory = new ConfigFileHandlerFactory(),
+        private readonly TanModeHandler $tanModeHandler = new TanModeHandler(),
     ) {
         parent::__construct();
     }
@@ -50,7 +53,13 @@ class ValidateConfigCommand extends Command
         $finTs->forgetDialog();
 
         $login = $finTs->login();
+        $this->tanModeHandler->handle($finTs, $login, $io);
         $login->ensureDone();
+
+        $finTsOptions = new FinTsOptions();
+        $finTsOptions->bankCode = $config->code;
+
+        $this->stateHandler->persist($finTs, $finTsOptions);
 
         $userParameters = new GetUserParameters();
         $finTs->execute($userParameters);
